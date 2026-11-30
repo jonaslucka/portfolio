@@ -10,13 +10,19 @@ The training process uses:
     - Minibatch gradient descent.
     - Validation loss monitoring.
 
+Training and validation losses are recorded after each epoch
+and can be visualized to monitor the training process
+
 Author: Jonas Lucka
 Date: 2026
 """
 
+import os
+
+import matplotlib.pyplot as plt
 import torch
 
-from projects.MNIST import mnist_loss
+from projects.MNIST import init_mnist_params, mnist_loss, load_mnist_data
 
 def train_model(
     params,
@@ -40,7 +46,7 @@ def train_model(
     train_loader : DataLoader
         DataLoader containing the training datsaet.
 
-    val_loade : DataLoader
+    val_loader : DataLoader
         DataLoader containing the validation dataset.
 
     learning_rate : float, default=0.1
@@ -69,6 +75,15 @@ def train_model(
 
     if epochs <= 0:
         raise ValueError("epochs must be positive.")
+
+    if len(train_loader.dataset) == 0:
+        raise ValueError("Training dataset must not be empty.")
+
+    if len(val_loader.dataset) == 0:
+        raise ValueError("Validation dataset must not be empty")
+
+    best_val_loss = float("inf")
+    best_params = None
 
     optimizer = torch.optim.SGD(
         params.values(),
@@ -120,11 +135,127 @@ def train_model(
         history["train_loss"].append(average_train_loss)
         history["val_loss"].append(average_val_loss)
 
+        if average_val_loss < best_val_loss:
+            best_val_loss = average_val_loss
+
+            best_params = {
+                key: value.detach().clone()
+                for key, value in params.items()
+            }
+
         print(
             f"Epoch [{epoch + 1}/{epochs}] "
             f"Train Loss: {average_train_loss:.4f} "
             f"Validation Loss: {average_val_loss:.4f}"
         )
+    return best_params, history
 
-    return params, history
 
+def plot_training_history(history, save_path="results/training_loss.png"):
+    """
+    Plot training and validation loss over epochs.
+
+    Parameters
+    ----------
+    history : dict
+        Dictionary containing training and validation losses.
+
+    save_path : str, default="results/training_loss.png"
+        Path where the training loss plot is saved.
+    """
+
+    os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
+
+    plt.figure(figsize=(8, 5))
+
+    plt.plot(
+        history["train_loss"],
+        label="Training Loss"
+    )
+
+    plt.plot(
+        history["val_loss"],
+        label="Validation Loss"
+    )
+
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+    plt.title("Training and Validation Loss")
+
+    plt.legend()
+    plt.grid(True)
+
+    plt.tight_layout()
+    plt.savefig(save_path)
+    plt.show()
+
+
+def save_model(params, history, learning_rate, save_path="models/mnist_model.pth"):
+    """
+    Save the trained neural network parameters.
+
+    Parameters
+    ----------
+    params : dict
+        Dictionary containing the trained network parameters.
+
+    save_path : str, default="models/mnist_model.pth"
+        Path where the model parameters are saved.
+    """
+
+    os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
+    checkpoint = {
+    "model_state_dict": params,
+    "history": history,
+    "epochs": len(history["train_loss"]),
+    "learning_rate": learning_rate,
+}
+    torch.save(checkpoint, save_path)
+
+
+def main():
+    """
+    Execute the complete MNIST training pipeline.
+
+    The pipeline consists of:
+
+        1. Setting the random seed.
+        2. Loading the MNIST dataset.
+        3. Initializing the neural network.
+        4. Training the model.
+        5. Saving the trained parameters.
+        6. Plotting the training history
+    """
+
+    # 1. Set random seed for reproducibility
+    torch.manual_seed(32)
+
+    # 2. Load MNIST data
+    train_loader, val_loader, _ = load_mnist_data(
+        batch_size=64
+    )
+
+    # 3. Initialize neural network parameters
+    params = init_mnist_params()
+
+    # 4. Train the model
+    params, history = train_model(
+        params,
+        train_loader,
+        val_loader,
+        learning_rate=0.1,
+        epochs=10
+    )
+
+    # 5. Save trained model parameters
+    save_model(params, history, learning_rate=0.1)
+
+    # 6. Plot training history
+    plot_training_history(history)
+
+    print("\nTraining complete!")
+    print("Model saved to models/mnist_model.pth")
+
+
+if __name__ == "__main__":
+    main()
