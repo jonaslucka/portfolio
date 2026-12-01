@@ -17,12 +17,17 @@ Author: Jonas Lucka
 Date: 2026
 """
 
-import os
-
+from pathlib import Path
 import matplotlib.pyplot as plt
 import torch
 
 from projects.MNIST import init_mnist_params, mnist_loss, load_mnist_data
+
+PROJECT_DIR = Path(__file__).resolve().parent
+
+DATA_DIR = PROJECT_DIR / "data"
+MODEL_DIR = PROJECT_DIR / "models"
+RESULTS_DIR = PROJECT_DIR / "results"
 
 def train_model(
     params,
@@ -151,7 +156,7 @@ def train_model(
     return best_params, history
 
 
-def plot_training_history(history, save_path="results/training_loss.png"):
+def plot_training_history(history, save_path=RESULTS_DIR / "training_loss.png"):
     """
     Plot training and validation loss over epochs.
 
@@ -164,7 +169,8 @@ def plot_training_history(history, save_path="results/training_loss.png"):
         Path where the training loss plot is saved.
     """
 
-    os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
 
     plt.figure(figsize=(8, 5))
 
@@ -186,11 +192,11 @@ def plot_training_history(history, save_path="results/training_loss.png"):
     plt.grid(True)
 
     plt.tight_layout()
-    plt.savefig(save_path)
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.show()
 
 
-def save_model(params, history, learning_rate, save_path="models/mnist_model.pth"):
+def save_model(params, history, learning_rate, save_path=MODEL_DIR / "mnist_model.pth"):
     """
     Save the trained neural network parameters.
 
@@ -203,7 +209,8 @@ def save_model(params, history, learning_rate, save_path="models/mnist_model.pth
         Path where the model parameters are saved.
     """
 
-    os.makedirs(os.path.dirname(save_path) or ".", exist_ok=True)
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
     checkpoint = {
     "model_state_dict": params,
     "history": history,
@@ -211,6 +218,7 @@ def save_model(params, history, learning_rate, save_path="models/mnist_model.pth
     "learning_rate": learning_rate,
 }
     torch.save(checkpoint, save_path)
+    print(f"Model saved to: {save_path}")
 
 
 def main():
@@ -232,6 +240,7 @@ def main():
 
     # 2. Load MNIST data
     train_loader, val_loader, _ = load_mnist_data(
+        data_dir=DATA_DIR,
         batch_size=64
     )
 
